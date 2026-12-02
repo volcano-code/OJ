@@ -150,6 +150,40 @@ def test_samples_vs_all_and_reference_uses_saved_code(setup):
 
 
 @pytest.mark.parametrize("status", ["runner_unavailable", "wrong_answer", "compile_error", "time_limit", "runtime_error", "output_limit"])
+def test_each_problem_can_select_leetcode_or_acm_judge_mode(setup):
+    client, settings, runner, ai, store = setup
+
+    leetcode = create(client, mode="function")
+    assert leetcode["mode"] == "function"
+    function_run = client.post(
+        f"/api/problems/{leetcode['id']}/run",
+        json={"language": "python", "code": "class Solution: pass", "revision": 1},
+    )
+    assert function_run.status_code == 200
+    assert runner.calls[-1]["mode"] == "function"
+    assert runner.calls[-1]["signature"]["name"] == "twoSum"
+
+    acm = create(
+        client,
+        title="A+B",
+        mode="stdin",
+        signature=None,
+        comparison="tokens",
+        references={"python": "a, b = map(int, input().split())\\nprint(a + b)"},
+        tests=[{"name": "样例", "input": "3 4\\n", "expected": "7\\n", "sample": True}],
+    )
+    assert acm["mode"] == "stdin"
+    assert acm["signature"] is None
+    acm_run = client.post(
+        f"/api/problems/{acm['id']}/run",
+        json={"language": "python", "code": "a, b = map(int, input().split())\\nprint(a + b)", "revision": 1},
+    )
+    assert acm_run.status_code == 200
+    assert runner.calls[-1]["mode"] == "stdin"
+    assert runner.calls[-1]["signature"] is None
+    assert runner.calls[-1]["tests"][0]["input"] == "3 4\\n"
+
+
 def test_failed_execution_never_becomes_accepted(setup, status):
     client, settings, runner, ai, store = setup
     p = create(client)
