@@ -514,6 +514,9 @@
     const testHelp = el('p', { class: 'field-help' });
     const modeNotice = el('div');
     function updateMode() {
+      modeDescription.textContent = mode.value === 'function'
+        ? 'LeetCode：只提交核心函数或 Solution 类。AlgoNote 自动生成输入适配器，按参数 JSON 调用函数并比较返回值。'
+        : 'ACM：提交完整程序，必须自行读取标准输入并向标准输出打印结果。每组测试会启动独立进程。';
       if (testMode !== mode.value) {
         modeTests[testMode] = testRows.map((r) => ({ name: r.name.value, input: r.input.value, expected: r.expected.value, sample: r.sample.checked }));
         modeComparison[testMode] = comparison.value;
