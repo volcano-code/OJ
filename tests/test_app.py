@@ -149,7 +149,6 @@ def test_samples_vs_all_and_reference_uses_saved_code(setup):
     assert len(runner.calls) == 2
 
 
-@pytest.mark.parametrize("status", ["runner_unavailable", "wrong_answer", "compile_error", "time_limit", "runtime_error", "output_limit"])
 def test_each_problem_can_select_leetcode_or_acm_judge_mode(setup):
     client, settings, runner, ai, store = setup
 
@@ -184,6 +183,7 @@ def test_each_problem_can_select_leetcode_or_acm_judge_mode(setup):
     assert runner.calls[-1]["tests"][0]["input"] == "3 4\\n"
 
 
+@pytest.mark.parametrize("status", ["runner_unavailable", "wrong_answer", "compile_error", "time_limit", "runtime_error", "output_limit"])
 def test_failed_execution_never_becomes_accepted(setup, status):
     client, settings, runner, ai, store = setup
     p = create(client)
