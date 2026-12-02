@@ -163,8 +163,8 @@ def test_live_docker_stdin(language, code):
 @pytest.mark.skipif(os.environ.get("ALGONOTE_DOCKER_TESTS") != "1", reason="Real Docker integration is opt-in")
 @pytest.mark.skipif(os.environ.get("ALGONOTE_DOCKER_TESTS") != "1", reason="Real Docker integration is opt-in")
 @pytest.mark.parametrize("language,code", [
-    ("python", "class Solution:\\n    def plus(self, a):\\n        return a + 1"),
-    ("cpp", "#include <bits/stdc++.h>\\nusing namespace std;\\nclass Solution { public: int plus(int a) { return a + 1; } };"),
+    ("python", "class Solution:\n    def plus(self, a):\n        return a + 1"),
+    ("cpp", "#include <bits/stdc++.h>\nusing namespace std;\nclass Solution { public: int plus(int a) { return a + 1; } };"),
 ])
 def test_live_docker_leetcode_function_both_languages(language, code):
     runner = DockerRunner()
