@@ -147,6 +147,50 @@ def test_bad_server_url_rejected_without_echo(url, problem):
 
 
 
+
+def test_legacy_socks_proxy_environment_is_normalized_for_httpx(monkeypatch, problem):
+    monkeypatch.setenv("ALL_PROXY", "socks://127.0.0.1:7897/")
+    monkeypatch.delenv("all_proxy", raising=False)
+    captured = {}
+
+    def handler(request):
+        import os
+        captured["proxy"] = os.environ.get("ALL_PROXY")
+        return httpx.Response(200, json={
+            "choices": [{
+                "message": {"content": "## 核心思路\\n使用哈希表。"},
+                "finish_reason": "stop",
+            }]
+        })
+
+    transport(monkeypatch, handler)
+    result = ExplanationService(
+        "https://api.openai.com/v1", "test-key", "gpt-5.6-sol"
+    ).generate(problem, "python")
+    assert "哈希表" in result
+    assert captured["proxy"] == "socks5://127.0.0.1:7897/"
+
+
+def test_saved_explanation_accepts_text_block_content(monkeypatch, problem):
+    transport(
+        monkeypatch,
+        lambda request: httpx.Response(200, json={
+            "choices": [{
+                "message": {"content": [
+                    {"type": "text", "text": "## 核心思路"},
+                    {"type": "text", "text": "使用哈希表。"},
+                ]},
+                "finish_reason": "stop",
+            }]
+        }),
+    )
+    result = ExplanationService(
+        "https://provider.example/v1", model="model"
+    ).generate(problem, "python")
+    assert "核心思路" in result
+    assert "使用哈希表" in result
+
+
 def test_direct_teaching_request_works_without_reference_code(monkeypatch):
     captured = {}
 
