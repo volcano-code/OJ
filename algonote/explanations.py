@@ -262,7 +262,11 @@ class ExplanationService:
             raise ExplanationError("AI 生成超时，尚未保存新题解，请稍后重试。", 504) from None
         except httpx.RequestError:
             raise ExplanationError("暂时无法连接 AI 服务，请检查服务端网络和服务地址。", 503) from None
-        except (ValueError, KeyError, IndexError, TypeError):
+        except ValueError as error:
+            if "proxy" in str(error).lower() or "scheme" in str(error).lower():
+                raise ExplanationError("代理地址格式不受支持。请使用 socks5:// 或 http://；AlgoNote 会自动将 socks:// 转换为 socks5://。", 503) from None
+            raise ExplanationError("AI 服务返回格式不兼容，未保存新题解。请检查模型是否支持 Chat Completions。", 502) from None
+        except (KeyError, IndexError, TypeError):
             raise ExplanationError("AI 服务响应结构异常，未保存新题解。请检查模型兼容性。", 502) from None
 
     def teach(self, title: str, statement: str, language: str = "python", user_code: str = "") -> str:
@@ -323,6 +327,10 @@ class ExplanationService:
             raise ExplanationError("AI 思路讲解超时，请稍后重试。", 504) from None
         except httpx.RequestError:
             raise ExplanationError("暂时无法连接 AI 服务，请检查服务端网络和服务地址。", 503) from None
+        except ValueError as error:
+            if "proxy" in str(error).lower() or "scheme" in str(error).lower():
+                raise ExplanationError("代理地址格式不受支持。请使用 socks5:// 或 http://；AlgoNote 会自动将 socks:// 转换为 socks5://。", 503) from None
+            raise ExplanationError("AI 服务返回格式不兼容，未能生成学习结果。请检查模型是否支持 Chat Completions。", 502) from None
         except (KeyError, IndexError, TypeError):
             raise ExplanationError("AI 服务响应结构异常，未能生成学习结果。请重试或检查模型兼容性。", 502) from None
 
