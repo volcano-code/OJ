@@ -293,7 +293,7 @@
       catch (err) { sideMastery.value = p.mastery; throw err; }
     }));
     const mainPanel = el('section', { class: 'panel' }, tabs, content);
-    const heading = el('div', { class: 'page-heading' }, el('div', {}, sourceLabel(p), el('h1', {}, p.title), el('div', { class: 'page-subtitle' }, badge(DIFFICULTY[p.difficulty], p.difficulty), el('span', {}, p.mode === 'function' ? '函数模式' : '标准输入输出'), el('span', {}, `版本 ${p.revision}`), ...(p.tags || []).map((t) => el('span', { class: 'tag' }, t)))), el('div', { class: 'button-row' }, button('编辑题目', 'button-secondary', () => navigate(`edit/${p.id}`)), button('再做一次 →', 'button-primary', () => navigate(`practice/${p.id}`))));
+    const heading = el('div', { class: 'page-heading' }, el('div', {}, sourceLabel(p), el('h1', {}, p.title), el('div', { class: 'page-subtitle' }, badge(DIFFICULTY[p.difficulty], p.difficulty), el('span', {}, p.mode === 'function' ? 'LeetCode · 函数模式' : 'ACM · 标准输入输出'), el('span', {}, `版本 ${p.revision}`), ...(p.tags || []).map((t) => el('span', { class: 'tag' }, t)))), el('div', { class: 'button-row' }, button('编辑题目', 'button-secondary', () => navigate(`edit/${p.id}`)), button('再做一次 →', 'button-primary', () => navigate(`practice/${p.id}`))));
     const aside = el('aside', { class: 'detail-aside' }, el('div', { class: 'panel side-panel' }, el('h3', {}, '我的掌握情况'), sideMastery, el('p', { class: 'field-help' }, '能独立写出并解释思路，再标记为已掌握。')), el('div', { class: 'panel side-panel' }, el('h3', {}, '个人笔记'), el('p', { class: 'note-content' }, p.notes || '暂时没有笔记。编辑题目时，可以记下自己的卡点。'), safeExternalLink(p.source_url, '回到原题'), el('p', { class: 'field-help' }, `更新于 ${dateText(p.updated_at, true)}`)), el('div', { class: 'panel side-panel' }, el('h3', {}, '保存与版本'), el('p', { class: 'field-help no-margin' }, '修改题面与参考答案会保留版本。旧题解会提示是否需要更新。'), button('查看版本记录', 'button-quiet button-sm', async () => { const data = await api(`/problems/${p.id}/versions`); showVersions(data.items || []); })));
     app.replaceChildren(breadcrumb(p.title), heading, el('div', { class: 'detail-grid' }, el('div', {}, mainPanel), aside));
     function showVersions(versions) {
@@ -308,7 +308,7 @@
     }
     function drawTab(tab) {
       if (!setTab(tab)) return;
-      if (tab === 'statement') content.replaceChildren(markdown(p.statement), el('div', { class: 'mt' }, el('h3', {}, '样例与测试'), el('p', { class: 'field-help' }, '函数模式中的输入按参数顺序排列。'), showTests((p.tests || []).filter((t) => t.sample))));
+      if (tab === 'statement') content.replaceChildren(markdown(p.statement), el('div', { class: 'mt' }, el('h3', {}, '样例与测试'), el('p', { class: 'field-help' }, p.mode === 'function' ? 'LeetCode 模式：按函数参数顺序提供 JSON 输入，由适配器调用核心函数。' : 'ACM 模式：每组测试提供一段标准输入，程序从 stdin 读取并向 stdout 输出。'), showTests((p.tests || []).filter((t) => t.sample))));
       if (tab === 'reference') drawReference();
       if (tab === 'explanation') drawExplanation();
       if (tab === 'history') drawHistory();
@@ -494,7 +494,7 @@
     });
     const reference = codeEditing(el('textarea', { class: 'form-code', value: refValues[language], 'aria-label': '参考代码', placeholder: '粘贴你在原平台提交的参考答案…' }));
     const template = codeEditing(el('textarea', { class: 'form-code', value: templateValues[language], 'aria-label': '初始代码模板', placeholder: '可选：重做时只显示函数签名和待填写的函数体。', 'data-template': 'true' }));
-    const mode = select({ function: '函数模式（Solution / 指定函数）', stdin: '标准输入输出（完整程序）' }, p?.mode || 'function');
+    const mode = select({ function: 'LeetCode 模式 · 函数 / 核心代码', stdin: 'ACM 模式 · 标准输入输出' }, p?.mode || 'function');
     const functionName = el('input', { type: 'text', value: p?.signature?.name || '', placeholder: 'twoSum' });
     const className = el('input', { type: 'text', value: p?.signature?.class_name ?? 'Solution', placeholder: '独立函数请留空' });
     const params = el('textarea', { value: (p?.signature?.parameters || []).map((param) => `${param.name}: ${param.type}`).join('\n'), placeholder: 'nums: int[]\ntarget: int', class: 'parameter-input' });
@@ -567,10 +567,13 @@
       refValues[language] = reference.value; templateValues[language] = template.value;
       language = next; reference.value = refValues[next]; template.value = templateValues[next];
     });
-    const runtimeDetails = el('details', { class: 'form-details', open: !!p }, el('summary', {}, '运行方式与测试用例'), el('div', { class: 'form-details-body' }, field('题目执行模式', mode), functionFields, field('结果比较规则', comparison, '例如“两数之和”允许返回下标顺序不同，可选择最外层数组无序比较。'), el('h3', {}, '测试用例'), testHelp, modeNotice, testMount, button('＋ 添加测试', 'button-quiet button-sm mt', () => { addTest(); state.editDirty = true; formGeneration++; })));
+    const modeDescription = el('p', { class: 'field-help mode-description' }, mode.value === 'function' ? 'LeetCode：只提交核心函数或 Solution 类。AlgoNote 自动生成输入适配器，按参数 JSON 调用函数并比较返回值。' : 'ACM：提交完整程序，必须自行读取标准输入并向标准输出打印结果。每组测试会启动独立进程。');
+    mode.addEventListener('change', () => { modeDescription.textContent = mode.value === 'function' ? 'LeetCode：只提交核心函数或 Solution 类。AlgoNote 自动生成输入适配器，按参数 JSON 调用函数并比较返回值。' : 'ACM：提交完整程序，必须自行读取标准输入并向标准输出打印结果。每组测试会启动独立进程。'; });
+    const modeSelector = el('div', { class: 'judge-mode-selector' }, field('选择判题模式', mode), modeDescription);
+    const runtimeDetails = el('details', { class: 'form-details', open: !!p }, el('summary', {}, '函数签名、比较规则与测试用例'), el('div', { class: 'form-details-body' }, functionFields, field('结果比较规则', comparison, '例如“两数之和”允许返回下标顺序不同，可选择最外层数组无序比较。'), el('h3', {}, '测试用例'), testHelp, modeNotice, testMount, button('＋ 添加测试', 'button-quiet button-sm mt', () => { addTest(); state.editDirty = true; formGeneration++; })));
     const templateDetails = el('details', { class: 'form-details' }, el('summary', {}, '重做时的初始代码（可选）'), el('div', { class: 'form-details-body' }, el('p', { class: 'field-help' }, '当前语言的空白模板。识别代码时会尝试提取；重做时不会自动填入参考答案。'), template));
     function section(number, name, children) { return el('section', { class: 'form-section' }, el('div', { class: 'form-section-heading' }, el('span', { class: 'step-number' }, number), el('h2', {}, name)), children); }
-    form.append(section('01', '题目内容', [field('题目名称', title, null, true), el('div', { class: 'field-row' }, field('题目来源', source), field('难度', difficulty)), field('原题链接', url), field('算法标签', tags, '用逗号分隔，方便以后按题型查找。'), importPanel, statementField, learningPanel]), section('02', '你的参考答案', [el('div', { class: 'explanation-toolbar' }, langSwitch, infer), el('p', { class: 'field-help' }, '保存到个人题库需要至少填写一种语言的参考代码；如果现在只想先学习题目，可以留空并使用上方 AI Learning Studio。保存原始写法后，详情页还可生成针对这份代码的专属解析。'), reference, el('div', { class: 'mt' }, inferResult), runtimeDetails, templateDetails]), section('03', '留给下次的笔记', [field('个人笔记', notes), field('掌握状态', mastery)]), errorMount);
+    form.append(section('01', '题目内容', [field('题目名称', title, null, true), el('div', { class: 'field-row' }, field('题目来源', source), field('难度', difficulty)), field('原题链接', url), field('算法标签', tags, '用逗号分隔，方便以后按题型查找。'), importPanel, statementField, learningPanel]), section('02', '你的参考答案', [modeSelector, el('div', { class: 'explanation-toolbar' }, langSwitch, infer), el('p', { class: 'field-help' }, 'LeetCode 模式填写核心函数；ACM 模式填写完整可执行程序。保存到个人题库需要至少填写一种语言的参考答案。'), reference, el('div', { class: 'mt' }, inferResult), runtimeDetails, templateDetails]), section('03', '留给下次的笔记', [field('个人笔记', notes), field('掌握状态', mastery)]), errorMount);
     const save = el('button', { type: 'submit', class: 'button button-primary' }, p ? '保存修改' : '保存题目');
     const saveAside = button(p ? '保存修改' : '保存题目', 'button-primary', () => form.requestSubmit());
     form.append(el('div', { class: 'form-actions' }, button('取消', 'button-quiet', () => navigate(p ? `problem/${p.id}` : 'library')), save));
