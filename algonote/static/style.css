@@ -2224,3 +2224,25 @@ pre {
   line-height:0;
   font-style:normal;
 }
+
+/* Explicit per-problem judge format selector */
+.judge-mode-selector {
+  display:grid;
+  gap:8px;
+  padding:16px 18px;
+  margin:0 0 18px;
+  border:1px solid #dce6dc;
+  border-radius:12px;
+  background:#f7faf6;
+}
+.judge-mode-selector .field { margin:0; }
+.judge-mode-selector select {
+  min-height:46px;
+  font-weight:650;
+  border-color:#b9cbbd;
+  background:#fff;
+}
+.mode-description {
+  margin:0;
+  line-height:1.75;
+}
