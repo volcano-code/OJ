@@ -151,6 +151,20 @@ def _extract_learning_text(body: Any) -> str:
     )
 
 
+def _normalize_proxy_environment() -> None:
+    """Normalize legacy socks:// proxy environment values for HTTPX."""
+    import os
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+        value = os.environ.get(name)
+        if not value:
+            continue
+        try:
+            parsed = urlsplit(value.strip())
+        except ValueError:
+            continue
+        if parsed.scheme.lower() == "socks":
+            os.environ[name] = value.strip().replace("socks://", "socks5://", 1)
+
 class ExplanationService:
     def __init__(self, base_url: str = "", api_key: str = "", model: str = "", timeout: float = 60):
         self.base_url = base_url.strip().rstrip("/")
@@ -216,6 +230,8 @@ class ExplanationService:
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         try:
+            # HTTPX requires socks5://; some desktop proxy apps export legacy socks://.
+            _normalize_proxy_environment()
             # Never follow redirects with an Authorization header to another host.
             with httpx.Client(timeout=self.timeout, follow_redirects=False) as client:
                 with client.stream("POST", endpoint, json=payload, headers=headers) as response:
@@ -232,13 +248,11 @@ class ExplanationService:
                         if size > 1024 * 1024:
                             raise ExplanationError("AI 服务返回内容过长，已停止接收。", 502)
                         chunks.append(chunk)
-            body = json.loads(b"".join(chunks))
-            choice = body["choices"][0]
-            if choice.get("finish_reason") == "length":
-                raise ExplanationError("AI 题解达到输出长度上限，未保存不完整内容。可以精简参考资料后重新生成。", 502)
-            content = choice["message"]["content"]
-            if not isinstance(content, str) or not content.strip():
-                raise ValueError("Missing text")
+            try:
+                body = json.loads(b"".join(chunks))
+            except (ValueError, UnicodeDecodeError):
+                raise ExplanationError("AI 服务返回的内容不是有效 JSON，未保存新题解。", 502) from None
+            content = _extract_learning_text(body)
             if len(content) > 30000:
                 raise ExplanationError("AI 题解过长，未保存，请缩小输入范围后重试。", 502)
             return content.strip()
@@ -249,7 +263,7 @@ class ExplanationService:
         except httpx.RequestError:
             raise ExplanationError("暂时无法连接 AI 服务，请检查服务端网络和服务地址。", 503) from None
         except (ValueError, KeyError, IndexError, TypeError):
-            raise ExplanationError("AI 服务返回格式不兼容，未保存新题解。请使用支持 Chat Completions 的接口。", 502) from None
+            raise ExplanationError("AI 服务响应结构异常，未保存新题解。请检查模型兼容性。", 502) from None
 
     def teach(self, title: str, statement: str, language: str = "python", user_code: str = "") -> str:
         endpoint = self._endpoint()
@@ -279,6 +293,7 @@ class ExplanationService:
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         try:
+            _normalize_proxy_environment()
             with httpx.Client(timeout=self.timeout, follow_redirects=False) as client:
                 with client.stream("POST", endpoint, json=payload, headers=headers) as response:
                     if response.status_code in {401, 403}:
