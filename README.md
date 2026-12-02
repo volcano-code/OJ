@@ -535,6 +535,22 @@ $
 
 这项能力与「思路解析」中的参考代码讲解不同：前者从题意出发，不要求已有标准答案；后者围绕你保存的参考代码解释具体实现。
 
+### SOCKS 代理连接 OpenAI 的常见问题
+
+如果点击 AI 学习时出现 `Unknown scheme for proxy URL('socks://127.0.0.1:7897/')`，这不是 API Key 错误，而是本机代理环境变量使用了 HTTPX 不识别的 `socks://` scheme。HTTPX 的 SOCKS 支持需要安装额外依赖，并使用明确的 `socks5://` 或 `socks5h://` scheme。
+
+项目依赖已包含 `httpx[socks]`。更新依赖后，如果本机代理软件的 7897 端口确实提供 SOCKS5 服务，可在启动 AlgoNote 的同一个终端设置：
+
+```bash
+export ALL_PROXY=socks5://127.0.0.1:7897
+export all_proxy="$ALL_PROXY"
+bash start.sh
+```
+
+如果代理软件提供的是 HTTP/Mixed 代理端口，应改用它实际提供的 HTTP 地址，例如 `http://127.0.0.1:端口`，不要把 HTTP 端口标成 SOCKS5。端口号因本机代理软件配置而异，不能仅凭 7897 推断协议。
+
+只想验证是否为代理环境变量导致时，可在临时终端运行 `env -u ALL_PROXY -u all_proxy -u HTTPS_PROXY -u https_proxy -u HTTP_PROXY -u http_proxy .venv/bin/python -m algonote serve --host 127.0.0.1 --port 8002`。这会尝试直连；如果网络必须经代理，直连失败是预期结果。不要将带有代理用户名、密码或 API Key 的环境变量输出或截图分享。
+
 ## 4. 配置 AI 中文解析
 
 编辑项目目录的 `.env`：
