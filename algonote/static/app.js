@@ -8,7 +8,7 @@
   const MASTERY = { new: '待练习', review: '需复习', mastered: '已掌握' };
   const STATUS = { accepted: '通过已有测试', wrong_answer: '结果不一致', compile_error: '编译错误', runtime_error: '运行错误', time_limit: '运行超时', output_limit: '输出超出限制', runner_unavailable: '执行服务未就绪', no_tests: '还没有可运行的测试', infrastructure_error: '执行服务异常' };
   const TYPES = ['int', 'int64', 'float', 'bool', 'str', 'char', 'char[]', 'char[][]', 'int[]', 'int64[]', 'float[]', 'bool[]', 'str[]', 'int[][]', 'int64[][]', 'float[][]', 'bool[][]', 'str[][]', 'ListNode', 'TreeNode'];
-  const state = { health: null, problem: null, route: '', ticket: 0, editDirty: false, practice: null, leaving: false };
+  const state = { health: null, problem: null, route: '', ticket: 0, editDirty: false, practice: null, leaving: false, libraryFilters: {}, lastRandomId: null };
   let token = sessionStorage.getItem('algonote-token') || '';
   let toastId = 0;
   const draftScope = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -232,26 +232,77 @@
   }
 
   async function renderLibrary(ticket) {
-    let filterTimer, requestNo = 0;
-    const search = el('input', { type: 'search', placeholder: '搜索题目、标签或关键词…', 'aria-label': '搜索题目' });
-    const source = select({ '': '全部来源', leetcode: 'LeetCode', nowcoder: '牛客' }, '', { 'aria-label': '按来源筛选' });
-    const mastery = select({ '': '全部状态', ...MASTERY }, '', { 'aria-label': '按掌握状态筛选' });
-    const tag = el('input', { type: 'text', placeholder: '标签', 'aria-label': '按标签筛选', class: 'tag-filter' });
+    let filterTimer, requestNo = 0, candidates = [], picking = false;
+    const filters = state.libraryFilters;
+    const search = el('input', { type: 'search', value: filters.q || '', placeholder: '搜索题目、标签或关键词…', 'aria-label': '搜索题目' });
+    const source = select({ '': '全部来源', leetcode: 'LeetCode', nowcoder: '牛客' }, filters.source || '', { 'aria-label': '按来源筛选' });
+    const mastery = select({ '': '全部状态', ...MASTERY }, filters.mastery || '', { 'aria-label': '按掌握状态筛选' });
+    const tag = el('input', { type: 'text', value: filters.tag || '', placeholder: '标签', 'aria-label': '按标签筛选', class: 'tag-filter' });
     const list = el('div', { class: 'problem-list' });
     const count = el('p', {}, '正在读取题目');
     const totalStat = el('strong', {}, '—');
+    const randomHint = el('p', { id: 'random-practice-hint', class: 'random-practice-hint', role: 'status' }, '正在读取可选题目…');
+    const random = button('随机练一题 →', 'button-primary random-practice-button', async () => {
+      if (picking || random.disabled || ticket !== state.ticket || !candidates.length) return;
+      picking = true; random.disabled = true; random.textContent = '正在打开…';
+      // Exclude only the previous draw; a one-question pool must remain usable.
+      const pool = candidates.length > 1 ? candidates.filter((p) => p.id !== state.lastRandomId) : candidates;
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      state.lastRandomId = picked.id;
+      try { await navigate(`practice/${picked.id}`); }
+      finally {
+        picking = false;
+        random.textContent = '随机练一题 →';
+        random.disabled = !candidates.length;
+      }
+    }, { disabled: true, 'aria-describedby': 'random-practice-hint' });
+    const retry = button('重新加载', 'button-quiet button-sm', () => refresh(), { hidden: true });
+    const randomPanel = el('section', { class: 'random-practice', 'aria-labelledby': 'random-practice-title' },
+      el('div', { class: 'random-practice-icon', 'aria-hidden': 'true' }, '⚄'),
+      el('div', { class: 'random-practice-copy' }, el('h2', { id: 'random-practice-title' }, '随机练习'), randomHint,
+        el('p', { class: 'random-practice-note' }, '直接进入练习，参考答案默认收起。多题时避免连续抽中同一道。')),
+      el('div', { class: 'random-practice-actions' }, retry, random));
     const hero = el('section', { class: 'hero' }, el('div', {}, el('p', { class: 'eyebrow' }, 'YOUR ALGORITHM NOTEBOOK'), el('h1', {}, '把做过的题，真正学会。'), el('p', { class: 'hero-copy' }, '留下自己的解法，理清思路，再独立做一次。')), el('div', { class: 'hero-side' }, el('div', { class: 'hero-stat' }, totalStat, el('span', {}, '道题目，慢慢积累')), button('＋ 录入题目', 'button-primary', () => navigate('new'))));
-    app.replaceChildren(hero, el('div', { class: 'toolbar' }, el('div', { class: 'search-box' }, search), source, mastery, tag), el('div', { class: 'list-heading' }, el('h2', {}, '我的题库'), count), list);
+    app.replaceChildren(hero, el('div', { class: 'toolbar library-toolbar' }, el('div', { class: 'search-box' }, search), source, mastery, tag), randomPanel, el('div', { class: 'list-heading' }, el('h2', {}, '我的题库'), count), list);
+    function invalidateCandidates() {
+      // Invalidate in-flight responses immediately, including the debounce window.
+      requestNo++;
+      state.libraryFilters = { q: search.value, source: source.value, mastery: mastery.value, tag: tag.value };
+      candidates = []; random.disabled = true; retry.hidden = true;
+      randomPanel.setAttribute('aria-busy', 'true');
+      randomHint.textContent = '正在更新可选题目…';
+      count.textContent = '正在读取题目';
+    }
     async function refresh() {
-      const current = ++requestNo;
+      clearTimeout(filterTimer);
+      if (ticket !== state.ticket) return;
+      invalidateCandidates();
+      const current = requestNo;
       const qs = new URLSearchParams();
       if (search.value.trim()) qs.set('q', search.value.trim());
       if (source.value) qs.set('source', source.value);
       if (mastery.value) qs.set('mastery', mastery.value);
       if (tag.value.trim()) qs.set('tag', tag.value.trim());
-      const data = await api(`/problems?${qs}`);
+      let data;
+      try { data = await api(`/problems?${qs}`); }
+      catch (err) {
+        if (ticket !== state.ticket || current !== requestNo) return;
+        randomPanel.setAttribute('aria-busy', 'false');
+        randomHint.textContent = '暂时无法读取题目，请重新加载后再抽题。';
+        count.textContent = '题目加载失败';
+        retry.hidden = false;
+        if (err.status === 401) throw err;
+        toast(err.message, 'error');
+        return;
+      }
       if (ticket !== state.ticket || current !== requestNo) return;
       const items = data.items || [];
+      candidates = items;
+      randomPanel.setAttribute('aria-busy', 'false');
+      random.disabled = picking || !items.length;
+      randomHint.textContent = items.length
+        ? `从${qs.size ? '当前筛选的' : '全部'} ${items.length} 道题中随机抽取${items.length === 1 ? '，今天就练这一道。' : '。'}`
+        : (qs.size ? '当前筛选没有匹配题目，调整条件后再试试。' : '先录入一道题，再开始随机练习。');
       totalStat.textContent = data.total ?? items.length;
       count.textContent = `${items.length} 道题目 · C++ / Python`;
       list.replaceChildren();
@@ -269,10 +320,15 @@
         }
       }
     }
-    const deferredRefresh = () => { clearTimeout(filterTimer); filterTimer = setTimeout(() => attempt(refresh), 230); };
+    const deferredRefresh = () => { clearTimeout(filterTimer); invalidateCandidates(); filterTimer = setTimeout(() => attempt(refresh), 230); };
     search.addEventListener('input', deferredRefresh); tag.addEventListener('input', deferredRefresh);
     source.addEventListener('change', () => attempt(refresh)); mastery.addEventListener('change', () => attempt(refresh));
-    await refresh();
+    // The view is ready: a slow initial list request must not hold the navigation lock.
+    refresh().catch((err) => {
+      if (ticket !== state.ticket) return;
+      if (err.status === 401) renderAuth();
+      else toast(err.message, 'error');
+    });
   }
 
   function breadcrumb(label) { return el('div', { class: 'breadcrumb' }, el('button', { type: 'button', onclick: () => attempt(() => navigate('library')) }, '我的题库'), el('span', {}, '/'), el('span', {}, label)); }

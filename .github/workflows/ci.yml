@@ -32,3 +32,28 @@ jobs:
         env:
           ALGONOTE_DOCKER_TESTS: '1'
         run: python -m pytest -q
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser test tools
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - name: Verify random practice in Chromium
+        env:
+          ALGONOTE_BROWSER_ARTIFACTS: verification/browser-artifacts
+        run: python verification/random_practice_browser.py
+      - name: Save browser verification artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: random-practice-browser
+          path: verification/browser-artifacts
+          if-no-files-found: ignore
+          retention-days: 7
