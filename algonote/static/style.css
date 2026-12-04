@@ -381,6 +381,59 @@ pre {
   padding:9px 26px 9px 11px;
   background:#fff
 }
+.library-toolbar {
+  margin-bottom:14px
+}
+.random-practice {
+  display:flex;
+  align-items:center;
+  gap:17px;
+  padding:21px 24px;
+  margin-bottom:27px;
+  background:var(--soft);
+  border:1px solid #d4e4d8;
+  border-radius:var(--radius)
+}
+.random-practice-icon {
+  display:grid;
+  place-items:center;
+  flex-shrink:0;
+  width:48px;
+  height:48px;
+  border:1px solid #c5dcca;
+  border-radius:13px;
+  background:#f7fbf7;
+  color:var(--teal);
+  font-size:33px;
+  line-height:1
+}
+.random-practice-copy {
+  flex:1;
+  min-width:0
+}
+.random-practice-copy h2 {
+  font-size:17px;
+  margin-bottom:5px
+}
+.random-practice-hint {
+  color:var(--teal-dark);
+  font-size:13px
+}
+.random-practice-note {
+  margin-top:4px;
+  color:#64766a;
+  font-size:11px
+}
+.random-practice-actions {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+  gap:7px
+}
+.random-practice-button {
+  min-width:150px;
+  min-height:44px
+}
 .list-heading {
   display:flex;
   justify-content:space-between;
@@ -1664,6 +1717,25 @@ pre {
     flex:1;
     min-width:0;
     font-size:11px
+  }
+  .random-practice {
+    flex-wrap:wrap;
+    gap:12px;
+    padding:18px
+  }
+  .random-practice-icon {
+    width:40px;
+    height:40px;
+    font-size:29px
+  }
+  .random-practice-copy {
+    flex-basis:calc(100% - 52px)
+  }
+  .random-practice-actions {
+    flex-basis:100%
+  }
+  .random-practice-button {
+    width:100%
   }
   .problem-list {
     grid-template-columns:1fr
